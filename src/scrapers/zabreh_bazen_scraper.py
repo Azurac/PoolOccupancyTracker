@@ -8,13 +8,13 @@ from bs4 import BeautifulSoup
 from src.pools.pool_config import PoolConfig
 from src.scrapers.base_scraper import BaseScraper
 
-_URL_INSIDE = "https://www.zabreh-bazen.cz/kryty-bazen"
-_URL_OUTSIDE = "https://www.zabreh-bazen.cz/venkovni-areal"
-_OCCUPANCY_PREFIX = "bazén:"
 _REQUEST_TIMEOUT = 10
 
 
 class ZabrehPoolInsideScraper(BaseScraper):
+    __URL = "https://www.zabreh-bazen.cz/kryty-bazen"
+    __OCCUPANCY_PREFIX = "bazén:"
+
     @cached_property
     def config(self) -> PoolConfig:
         return PoolConfig(
@@ -28,7 +28,7 @@ class ZabrehPoolInsideScraper(BaseScraper):
 
     def fetch_occupancy(self) -> Union[int, None]:
         try:
-            response = requests.get(_URL_INSIDE, timeout=_REQUEST_TIMEOUT)
+            response = requests.get(self.__URL, timeout=_REQUEST_TIMEOUT)
             response.raise_for_status()
             return self._parse_occupancy(response.text)
         except Exception as e:
@@ -40,17 +40,20 @@ class ZabrehPoolInsideScraper(BaseScraper):
 
         for p in soup.find_all("div", {"class":"item obsazenost"}):
             text = p.get_text(strip=True).lower()
-            if not text.startswith(_OCCUPANCY_PREFIX):
+            if not text.startswith(self.__OCCUPANCY_PREFIX):
                 continue
 
             # "Bazén:  lidí      Obsazenost drah:  "
-            if m:=re.match(rf"{_OCCUPANCY_PREFIX}\s*(\d+)\s*lidí", text):
+            if m:=re.match(rf"{self.__OCCUPANCY_PREFIX}\s*(\d+)\s*lidí", text):
                 return int(m.group(1))
 
         return None
 
 
 class ZabrehPoolOutsideScraper(BaseScraper):
+    __URL = "https://www.zabreh-bazen.cz/venkovni-areal"
+    __OCCUPANCY_PREFIX = "venkovní"
+
     @cached_property
     def config(self) -> PoolConfig:
         return PoolConfig(
@@ -64,7 +67,7 @@ class ZabrehPoolOutsideScraper(BaseScraper):
 
     def fetch_occupancy(self) -> Union[int, None]:
         try:
-            response = requests.get(_URL_OUTSIDE, timeout=_REQUEST_TIMEOUT)
+            response = requests.get(self.__URL, timeout=_REQUEST_TIMEOUT)
             response.raise_for_status()
             return self._parse_occupancy(response.text)
         except Exception as e:
@@ -80,11 +83,11 @@ class ZabrehPoolOutsideScraper(BaseScraper):
 
         for p in occupancy_item.find_all("div"):
             text = p.get_text(strip=True).lower()
-            if not text.startswith("venkovní"):
+            if not text.startswith(self.__OCCUPANCY_PREFIX):
                 continue
 
             # "Venkovní bazén: 0"
-            if m := re.match(rf"venkovní bazén:\s*(\d+)", text):
+            if m := re.search(rf"(\d+)", text):
                 return int(m.group(1))
 
         return None
