@@ -1,3 +1,4 @@
+import re
 from functools import cached_property
 from typing import Union
 
@@ -37,20 +38,16 @@ class KraviHoraInsideScraper(BaseScraper):
     def _parse_occupancy(self, html: str) -> Union[int, None]:
         soup = BeautifulSoup(html, "html.parser")
 
-        for p in soup.find_all("p"):
+        for p in soup.find_all("div"):
             text = p.get_text(strip=True).lower()
             if not text.startswith(_OCCUPANCY_PREFIX):
                 continue
 
-            strong = p.find("strong")
-            if not strong:
+            match = re.match(rf"{_OCCUPANCY_PREFIX}\s+(\d+)/\d+", text)
+            if not match:
                 continue
 
-            value_text = strong.get_text(strip=True)  # e.g. "0 / 135"
-            if "/" not in value_text:
-                return None
-
-            return int(value_text.split("/")[0].strip())
+            return int(match[1])
 
         return None
 
@@ -79,17 +76,15 @@ class KraviHoraOutsideScraper(BaseScraper):
     def _parse_occupancy(self, html: str) -> Union[int, None]:
         soup = BeautifulSoup(html, "html.parser")
 
-        for p in soup.find_all("p"):
+        for p in soup.find_all("div"):
             text = p.get_text(strip=True).lower()
             if not text.startswith(_OCCUPANCY_PREFIX):
                 continue
 
-            strong = p.find("strong")
-            if not strong:
+            match = re.match(rf"{_OCCUPANCY_PREFIX}\s+(\d+)", text)
+            if not match:
                 continue
 
-            value_text = strong.get_text(strip=True).split()[0]
-
-            return int(value_text.strip())
+            return int(match[1])
 
         return None
